@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Care - 날씨 맞춤 컨디션 케어</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body { background-color: #f3f4f6; font-family: sans-serif; }
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="max-w-md mx-auto bg-white rounded-2xl shadow-xl overflow-hidden p-6 space-y-6">
+        <header class="text-center">
+            <h1 class="text-2xl font-bold text-gray-800">🌦️ Weather Care</h1>
+            <p class="text-sm text-gray-500 mt-1">오늘 날씨에 맞는 내 몸 케어 가이드</p>
+        </header>
+
+        <section class="bg-blue-50 p-4 rounded-xl">
+            <h2 class="text-md font-semibold text-blue-800 mb-2">📍 현재 위치 날씨 정보</h2>
+            <div id="weather-loading" class="text-sm text-gray-500">위치 정보 및 날씨를 불러오는 중...</div>
+            <div id="weather-info" class="hidden grid grid-cols-3 gap-2 text-center mt-2">
+                <div class="bg-white p-2 rounded shadow-xs">
+                    <span class="block text-xs text-gray-400">기온</span>
+                    <span id="temp" class="text-lg font-bold text-gray-700">-°C</span>
+                </div>
+                <div class="bg-white p-2 rounded shadow-xs">
+                    <span class="block text-xs text-gray-400">습도</span>
+                    <span id="humidity" class="text-lg font-bold text-gray-700">-%</span>
+                </div>
+                <div class="bg-white p-2 rounded shadow-xs">
+                    <span class="block text-xs text-gray-400">기압</span>
+                    <span id="pressure" class="text-lg font-bold text-gray-700">-hPa</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="text-md font-semibold text-gray-700">🧠 현재 내 컨디션은?</h2>
+            <div>
+                <label class="block text-sm text-gray-600 mb-1">두통/편두통 정도 (1~5)</label>
+                <input type="range" id="headache-range" min="1" max="5" value="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                <div class="flex justify-between text-xs text-gray-400 px-1 mt-1">
+                    <span>맑음 (1)</span>
+                    <span>보통 (3)</span>
+                    <span>심함 (5)</span>
+                </div>
+            </div>
+            <button onclick="analyzeCondition()" class="w-full bg-blue-600 text-white font-medium py-2.5 rounded-xl hover:bg-blue-700 transition duration-200">
+                맞춤 솔루션 진단하기
+            </button>
+        </section>
+
+        <section id="solution-section" class="hidden border-t pt-4">
+            <h2 class="text-md font-semibold text-gray-800 mb-2">💡 Weather Care 솔루션</h2>
+            <div id="solution-box" class="p-4 rounded-xl text-sm font-medium">
+                </div>
+        </section>
+    </div>
+
+    <script>
+        // 발급받은 OpenWeatherMap API Key를 여기에 입력하세요
+        const API_KEY = 'YOUR_API_KEY_HERE'; 
+        
+        let currentWeatherData = { temp: 20, humidity: 50, pressure: 1013 };
+
+        // 브라우저 지오로케이션으로 위치 수집 후 날씨 API 호출
+        window.onload = function() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(async (position) => {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    await fetchWeather(lat, lon);
+                }, (error) => {
+                    document.getElementById('weather-loading').innerText = "위치 권한을 허용해주세요. (기본값으로 작동)";
+                    showWeatherDOM();
+                });
+            } else {
+                document.getElementById('weather-loading').innerText = "지오로케이션을 지원하지 않는 브라우저입니다.";
+                showWeatherDOM();
+            }
+        };
+
+        // OpenWeatherMap API 데이터 호출 함수
+        async function fetchWeather(lat, lon) {
+            if (API_KEY === 'YOUR_API_KEY_HERE') {
+                document.getElementById('weather-loading').innerText = "API Key를 입력하면 실시간 날씨가 연동됩니다.";
+                showWeatherDOM();
+                return;
+            }
+            try {
+                const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
+                const response = await fetch(url);
+                const data = await response.json();
+
+                currentWeatherData.temp = Math.round(data.main.temp);
+                currentWeatherData.humidity = data.main.humidity;
+                currentWeatherData.pressure = data.main.pressure;
+
+                showWeatherDOM();
+            } catch (error) {
+                console.error("날씨 데이터 로드 실패:", error);
+                document.getElementById('weather-loading').innerText = "날씨 정보를 가져오지 못했습니다.";
+            }
+        }
+
+        // 받아온 날씨 데이터를 화면에 표시
+        function showWeatherDOM() {
+            document.getElementById('weather-loading').classList.add('hidden');
+            document.getElementById('weather-info').classList.remove('hidden');
+            
+            document.getElementById('temp').innerText = `${currentWeatherData.temp}°C`;
+            document.getElementById('humidity').innerText = `${currentWeatherData.humidity}%`;
+            document.getElementById('pressure').innerText = `${currentWeatherData.pressure}hPa`;
+        }
+
+        // 🧠 핵심 로직: 날씨 데이터 + 사용자 컨디션 결합 분석
+        function analyzeCondition() {
+            const headacheScore = parseInt(document.getElementById('headache-range').value);
+            const { temp, humidity, pressure } = currentWeatherData;
+            
+            let message = "";
+            let bgClass = "";
+
+            // 조건문 매핑 규칙 (알고리즘)
+            if (pressure < 1010 && headacheScore >= 3) {
+                // 저기압 + 두통 점수가 높은 경우 (기압 변화성 두통 캐치)
+                message = `🚨 현재 기압(${pressure}hPa)이 표준 기압보다 낮고 두통을 느끼고 계십니다. 저기압일 때는 뇌 혈류량이 변해 두통이 심해질 수 있으니, 카페인이 없는 따뜻한 허브차를 마시고 관자놀이를 가볍게 마사지해 주세요.`;
+                bgClass = "bg-red-50 text-red-800 border border-red-200";
+            } else if (temp > 28 && humidity > 70) {
+                // 고온 다습 (불쾌지수 높은 날)
+                message = `☀️ 고온다습한 날씨입니다. 체온 조절이 힘들어져 피로감이 쉽게 쌓일 수 있으니, 실내 온습도를 조절하시고 수분을 평소보다 자주 섭취해 주세요.`;
+                bgClass = "bg-amber-50 text-amber-800 border border-amber-200";
+            } else if (headacheScore >= 4) {
+                // 날씨와 무관하게 컨디션이 나쁜 경우
+                message = `⚠️ 두통 점수가 높습니다. 조명을 조금 어둡게 하시고 20분 정도 눈을 붙이거나 편안한 자세로 휴식을 취하는 것을 권장합니다.`;
+                bgClass = "bg-orange-50 text-orange-800 border border-orange-200";
+            } else {
+                // 컨디션이 대체로 좋은 상태
+                message = `✨ 날씨와 컨디션 밸런스가 좋은 편입니다! 가벼운 산책이나 스트레칭으로 좋은 에너지를 유지해 보세요.`;
+                bgClass = "bg-green-50 text-green-800 border border-green-200";
+            }
+
+            // 결과 화면에 띄우기
+            const solutionBox = document.getElementById('solution-box');
+            solutionBox.className = `p-4 rounded-xl text-sm font-medium ${bgClass}`;
+            solutionBox.innerText = message;
+            
+            document.getElementById('solution-section').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
